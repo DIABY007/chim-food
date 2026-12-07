@@ -71,7 +71,7 @@ export async function POST(req: Request) {
     if (!hasWhatsAppCredentials()) {
       if (!demoMode) {
         return NextResponse.json(
-          { error: "Meta WhatsApp Cloud API non configurée." },
+          { error: "Passerelle WhatsApp (Evolution API / Meta) non configurée." },
           { status: 503 }
         );
       }

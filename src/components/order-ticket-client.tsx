@@ -416,7 +416,7 @@ export function OrderTicketClient({
                         ? "Envoyée au vendeur"
                         : flags.whatsappLive
                           ? `Échec (${order.whatsapp_error ?? "Erreur"})`
-                          : "Prête (en attente de clés Meta WhatsApp)"}
+                          : "Prête (en attente de configuration WhatsApp)"}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">

@@ -39,7 +39,10 @@ Copiez `.env.example` vers `.env.local` (ou configurez dans **Vercel → Setting
 | `YENGAPAY_API_KEY` | Clé API Payin |
 | `YENGAPAY_PAYOUT_API_KEY` | Clé API Payout (si distincte) |
 | `YENGAPAY_WEBHOOK_SECRET` | Secret HMAC-SHA256 (`x-webhook-hash`) |
-| `WHATSAPP_ACCESS_TOKEN` | Token Meta WhatsApp Cloud API |
+| `EVOLUTION_API_URL` | URL de votre serveur Evolution API (`http://<vps>:8080`) |
+| `EVOLUTION_API_KEY` | Clé API Evolution API |
+| `EVOLUTION_SYSTEM_INSTANCE` | Nom d'instance Evolution connectée (`System`) |
+| `WHATSAPP_ACCESS_TOKEN` | Token Meta WhatsApp Cloud API *(optionnel si Evolution actif)* |
 | `WHATSAPP_PHONE_NUMBER_ID` | Phone Number ID WhatsApp Business |
 | `WHATSAPP_ORDER_TEMPLATE_NAME` | Template utilitaire (`chim_nouvelle_commande`) |
 | `WHATSAPP_OTP_TEMPLATE_NAME` | Template auth (`chim_code_otp`) |

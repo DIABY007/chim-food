@@ -334,7 +334,7 @@ export function CaisseClient({
                     <Alert className="border-saffron/40 bg-saffron/10">
                       <ShieldCheck className="text-saffron" />
                       <AlertTitle className="font-display text-base font-bold uppercase text-saffron">
-                        Mode aperçu sans clés Meta WhatsApp
+                        Mode aperçu sans passerelle WhatsApp
                       </AlertTitle>
                       <AlertDescription className="text-xs text-foreground">
                         Votre code OTP de test est :{" "}
@@ -488,7 +488,7 @@ export function CaisseClient({
               )}
               {!flags.whatsappLive && (
                 <span>
-                  • <strong>Meta WhatsApp Cloud API :</strong> Notifications simulées tant que le token Meta n&apos;est pas renseigné.
+                  • <strong>WhatsApp (Evolution / Meta) :</strong> Notifications simulées tant que l&apos;instance WhatsApp n&apos;est pas configurée.
                 </span>
               )}
             </AlertDescription>
