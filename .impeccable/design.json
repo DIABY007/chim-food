@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 2,
+  "name": "Chim Food — Sizzle & Spit Cinema Stage",
+  "seed": "seed:84f9c051822151ff",
+  "updatedAt": "2026-12-07",
+  "framework": {
+    "name": "Next.js App Router",
+    "version": "16.5.0",
+    "styling": "Tailwind CSS v4 + shadcn/ui (base-nova / Base UI)",
+    "motion": "motion (Framer Motion) + CSS --ease-out / --ease-drawer"
+  },
+  "tokens": {
+    "colors": {
+      "background": "#140807",
+      "foreground": "#fff7eb",
+      "card": "#1f0c0a",
+      "cardForeground": "#fff7eb",
+      "popover": "#240e0c",
+      "popoverForeground": "#fff7eb",
+      "primary": "#d91e18",
+      "primaryForeground": "#fff8ee",
+      "secondary": "#2e1310",
+      "secondaryForeground": "#fff7eb",
+      "muted": "#29100e",
+      "mutedForeground": "#e5c6b0",
+      "accent": "#ffc700",
+      "accentForeground": "#140807",
+      "saffron": "#ffc700",
+      "saffronForeground": "#140807",
+      "crimson": "#d91e18",
+      "crimsonForeground": "#fff8ee",
+      "success": "#16a34a",
+      "successForeground": "#ecfdf5",
+      "destructive": "#ef4444",
+      "border": "rgba(255, 224, 178, 0.14)",
+      "input": "rgba(255, 224, 178, 0.18)",
+      "ring": "#ffc700"
+    },
+    "typography": {
+      "display": {
+        "cssVar": "--font-display",
+        "family": "Barlow Condensed",
+        "weights": [700, 800],
+        "letterSpacing": "-0.015em",
+        "usage": "Headlines, section titles, CTA labels, FCFA tabular pricing, ticket numbers"
+      },
+      "sans": {
+        "cssVar": "--font-geist-sans",
+        "family": "Geist",
+        "usage": "Descriptions, forms, pickup schedule, merchant console rows"
+      },
+      "mono": {
+        "cssVar": "--font-geist-mono",
+        "family": "Geist Mono",
+        "usage": "Reference codes (CHIM-...) and technical tokens only"
+      }
+    },
+    "radii": {
+      "base": "0.875rem",
+      "sm": "calc(0.875rem * 0.6)",
+      "md": "calc(0.875rem * 0.8)",
+      "lg": "0.875rem",
+      "xl": "calc(0.875rem * 1.4)",
+      "2xl": "calc(0.875rem * 1.8)"
+    },
+    "motion": {
+      "easeOut": "cubic-bezier(0.23, 1, 0.32, 1)",
+      "easeInOut": "cubic-bezier(0.77, 0, 0.175, 1)",
+      "easeDrawer": "cubic-bezier(0.32, 0.72, 0, 1)",
+      "toastOffset": {
+        "desktop": 68,
+        "mobile": 64
+      },
+      "focalMotion": "public/videos/shawarma-hero.mp4"
+    }
+  },
+  "surfaces": [
+    {
+      "route": "/",
+      "aliasRoute": "/[slug]",
+      "mode": "Persuade",
+      "files": [
+        "src/app/page.tsx",
+        "src/app/[slug]/page.tsx",
+        "src/components/chim-order-experience.tsx"
+      ],
+      "signatureElements": [
+        "ChimMark SVG flame badge",
+        "Veo cinema hero video (aspect-[16/10] sm:aspect-video)",
+        "chimThermalArc curved SVG divider",
+        "3-size NumberField interactive deck (1000 / 1500 / 2000 FCFA)",
+        "Flat saffron pinned checkout CTA + Vaul Drawer"
+      ]
+    },
+    {
+      "route": "/commande/[ref]",
+      "mode": "Persuade & Operate",
+      "files": [
+        "src/app/commande/[ref]/page.tsx",
+        "src/components/order-ticket-client.tsx"
+      ],
+      "signatureElements": [
+        "Demo YengaPay operator selector & live polling",
+        "Saffron-framed focal counter ticket (#101)",
+        "Flat rule-divided item & kitchen-note ledger",
+        "Demo pipeline preview (gated behind is_demo)"
+      ]
+    },
+    {
+      "route": "/caisse",
+      "aliasRoute": "/[slug]/caisse",
+      "mode": "Operate",
+      "files": [
+        "src/app/caisse/page.tsx",
+        "src/app/[slug]/caisse/page.tsx",
+        "src/components/caisse-client.tsx"
+      ],
+      "signatureElements": [
+        "WhatsApp OTP login (@coss/otp-field length=6, 45-day session cookie)",
+        "Rule-divided kiosk open/close and menu rupture switches",
+        "Single 3-column gross/net/payout KPI ledger",
+        "Paid order & T+30 min YengaPay payout tabs"
+      ]
+    }
+  ],
+  "media": {
+    "heroVideo": "public/videos/shawarma-hero.mp4",
+    "rasters": [
+      "public/images/shawarma-hero-poster.jpg",
+      "public/images/shawarma-normal.jpg",
+      "public/images/shawarma-moyen.jpg",
+      "public/images/shawarma-special.jpg"
+    ]
+  },
+  "verification": {
+    "impeccableFinishVerdict": "ship",
+    "detectorIssues": 0,
+    "consoleErrors": 0,
+    "consoleWarnings": 0
+  }
+}
