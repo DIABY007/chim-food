@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { useReducedMotion } from "motion/react";
+import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import {
   MapPin,
   Phone,
@@ -11,7 +10,7 @@ import {
   Lock,
   Pause,
   Play,
-  ArrowRight,
+  ArrowDown,
   ShoppingBag,
   CheckCircle2,
 } from "lucide-react";
@@ -20,6 +19,7 @@ import { cn } from "@/lib/utils";
 import type { MenuItem, Restaurant } from "@/lib/types";
 import { ChimMark, formatFcfa } from "@/components/chim-mark";
 import { Badge } from "@/components/ui/badge";
+import { HaloBadge } from "@/components/ui/halo-badge";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
@@ -79,10 +79,22 @@ export function ChimOrderExperience({
   menuItems,
   demoMode,
 }: Props) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useReducedMotion() ?? false;
+  const heroSectionRef = React.useRef<HTMLElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const userPausedRef = React.useRef(false);
   const [isPlaying, setIsPlaying] = React.useState(true);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+
+  const { scrollYProgress } = useScroll({
+    target: heroSectionRef,
+    offset: ["start start", "end start"],
+  });
+
+  // NeoCodex-style GPU scroll departure as user scrolls into the menu deck
+  const stageY = useTransform(scrollYProgress, [0, 1], ["0%", "-12%"]);
+  const stageScale = useTransform(scrollYProgress, [0, 1], [1, 0.94]);
+  const stageOpacity = useTransform(scrollYProgress, [0, 0.9], [1, 0.2]);
 
   const [quantities, setQuantities] = React.useState<Record<string, number>>(() => {
     const initial: Record<string, number> = {};
@@ -114,23 +126,59 @@ export function ChimOrderExperience({
     });
   }, []);
 
+  // Autoplay immediately on load and pause/resume cleanly via IntersectionObserver (NeoCodex pattern)
   React.useEffect(() => {
-    if (shouldReduceMotion && videoRef.current) {
-      videoRef.current.pause();
+    const section = heroSectionRef.current;
+    const video = videoRef.current;
+    if (!section || !video) return;
+
+    if (shouldReduceMotion) {
+      video.pause();
       queueMicrotask(() => setIsPlaying(false));
+      return;
     }
+
+    void video.play().catch(() => undefined);
+
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (userPausedRef.current) return;
+        if (entry.isIntersecting) {
+          void video.play().catch(() => undefined);
+          setIsPlaying(true);
+        } else {
+          video.pause();
+          setIsPlaying(false);
+        }
+      },
+      { threshold: 0.08 }
+    );
+
+    observer.observe(section);
+    return () => observer.disconnect();
   }, [shouldReduceMotion]);
 
   const toggleVideoPlayback = () => {
     const el = videoRef.current;
     if (!el) return;
     if (el.paused) {
+      userPausedRef.current = false;
       el.play().catch(() => undefined);
       setIsPlaying(true);
     } else {
+      userPausedRef.current = true;
       el.pause();
       setIsPlaying(false);
     }
+  };
+
+  const scrollToMenu = () => {
+    const el = document.getElementById("menu");
+    el?.scrollIntoView({
+      behavior: shouldReduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
   };
 
   const setItemQty = (item: MenuItem, nextVal: number) => {
@@ -163,10 +211,11 @@ export function ChimOrderExperience({
       return;
     }
     if (totalCount === 0) {
+      scrollToMenu();
       const firstAvailable = menuItems.find((m) => m.is_available);
       if (firstAvailable) {
         setQuantities((prev) => ({ ...prev, [firstAvailable.id]: 1 }));
-        toast.info(`1× ${firstAvailable.name} ajouté à votre commande.`);
+        toast.info(`1× ${firstAvailable.name} sélectionné pour démarrer.`);
       }
       return;
     }
@@ -239,40 +288,47 @@ export function ChimOrderExperience({
 
   return (
     <div className="relative min-h-dvh w-full overflow-x-clip bg-background text-foreground flex flex-col">
-      {/* Single subtle crimson theater spotlight */}
-      <Spotlight
-        className="-top-32 left-0 md:-top-24 md:left-40 opacity-75"
-        fill="#D91E18"
-      />
-
       {/* Compact Sticky Header */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background/88 backdrop-blur-xl pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-xl pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <ChimMark />
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
               <span className="font-display text-xl font-extrabold uppercase tracking-tight text-foreground sm:text-2xl truncate">
                 {restaurant.name}
               </span>
               {restaurant.is_open ? (
-                <Badge className="gap-1.5 border border-emerald-400/40 bg-emerald-950/90 px-2 py-0.5 text-[11px] font-semibold text-emerald-200">
-                  <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Ouvert
-                </Badge>
+                <HaloBadge
+                  variant="success"
+                  live
+                  translucent
+                  pressScale={false}
+                  className="[&>span>span]:h-7 [&>span>span]:gap-2 [&>span>span]:px-3 [&>span>span]:text-xs"
+                >
+                  <span className="font-bold text-emerald-100">Ouvert</span>
+                  <span className="hidden sm:inline font-medium text-emerald-300/90">
+                    • En service
+                  </span>
+                </HaloBadge>
               ) : (
-                <Badge variant="destructive" className="px-2 py-0.5 text-[11px] font-semibold">
-                  Fermé
-                </Badge>
+                <HaloBadge
+                  variant="destructive"
+                  translucent
+                  pressScale={false}
+                  className="[&>span>span]:h-7 [&>span>span]:px-3 [&>span>span]:text-xs"
+                >
+                  <span>Fermé</span>
+                </HaloBadge>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="outline"
-              size="sm"
+              size="icon"
               nativeButton={false}
-              className="h-10 gap-1.5 rounded-full border-border bg-card/85 px-3 text-xs font-semibold text-foreground hover:bg-secondary"
+              className="size-10 rounded-full border-border bg-card/85 text-foreground hover:bg-secondary"
               render={
                 <a
                   href={restaurant.maps_url}
@@ -290,10 +346,7 @@ export function ChimOrderExperience({
                 />
               }
             >
-              <MapPin data-icon="inline-start" className="text-saffron" />
-              <span className="hidden sm:inline">
-                {isPlaceholderContact ? "Plan (Démo)" : "Itinéraire"}
-              </span>
+              <MapPin className="text-saffron" />
             </Button>
 
             {isPlaceholderContact ? (
@@ -331,251 +384,253 @@ export function ChimOrderExperience({
         </div>
       </header>
 
-      {/* Main Theater + Order Deck */}
-      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col gap-2 px-4 pt-2 pb-4 sm:gap-3 sm:px-6 sm:pt-3 sm:pb-6 lg:my-auto lg:grid lg:grid-cols-12 lg:items-center lg:gap-10 lg:py-8">
-        {/* Left: Veo Cinema Stage (the page's single focal motion) */}
-        <section className="lg:col-span-7 flex flex-col gap-2 sm:gap-3">
-          {!restaurant.is_open && (
-            <Alert variant="destructive" className="border-destructive/50 bg-destructive/15">
-              <Flame />
-              <AlertTitle>Le grill est fermé pour le moment</AlertTitle>
-              <AlertDescription>
-                Les commandes en ligne reprendront dès la réouverture du comptoir.
-              </AlertDescription>
-            </Alert>
-          )}
+      {/* Section 1: Hero Stage — Full Right-Side Video on Desktop, Eye-Catching Top Cinema on Mobile */}
+      <section
+        ref={heroSectionRef}
+        className="relative w-full overflow-x-clip border-b border-border/60 lg:min-h-[calc(100dvh-61px)] flex flex-col justify-center"
+      >
+        <Spotlight
+          className="-top-28 left-0 md:-top-20 md:left-16 opacity-65"
+          fill="#D91E18"
+        />
 
-          <div className="relative overflow-hidden rounded-2xl border border-saffron/35 bg-card shadow-[0_24px_60px_-20px_rgba(217,30,24,0.45)]">
-            <div className="relative aspect-[16/10] sm:aspect-video w-full overflow-hidden bg-black">
-              <video
-                ref={videoRef}
-                src="/videos/shawarma-hero.mp4"
-                poster="/images/shawarma-hero-poster.jpg"
-                autoPlay={!shouldReduceMotion}
-                muted
-                loop
-                playsInline
-                preload="auto"
-                className="h-full w-full object-cover"
-              />
+        {/* Video Backdrop Column: Full Top Banner on Mobile, Full Right Side (58vw) Edge-to-Edge on Desktop */}
+        <motion.div
+          style={
+            shouldReduceMotion
+              ? undefined
+              : {
+                  y: stageY,
+                  scale: stageScale,
+                  opacity: stageOpacity,
+                  willChange: "transform, opacity",
+                }
+          }
+          className="relative w-full h-[46dvh] min-h-[290px] max-h-[440px] lg:max-h-none lg:h-full lg:absolute lg:inset-y-0 lg:right-0 lg:w-[58%] overflow-hidden bg-black"
+        >
+          <video
+            ref={videoRef}
+            src="/videos/shawarma-hero.mp4"
+            poster="/images/shawarma-hero-poster.jpg"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            className="h-full w-full object-cover object-center"
+          />
 
-              {/* Subtle bottom cinema scrim protecting copy without hiding center shawarma */}
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#140807] via-[#140807]/25 to-transparent" />
+          {/* Seamless dark embers atmospheric edge blends (desktop left bleed + bottom mobile vignette) */}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#140807] via-[#140807]/20 to-transparent lg:hidden" />
+          <div className="pointer-events-none hidden lg:block absolute inset-y-0 left-0 w-44 bg-gradient-to-r from-[#140807] via-[#140807]/55 to-transparent" />
+          <div className="pointer-events-none hidden lg:block absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#140807]/85 via-transparent to-transparent" />
 
-              {/* Top controls */}
-              <div className="absolute inset-x-3 top-2.5 flex items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-saffron/45 bg-[#140807]/85 px-2.5 py-1 text-xs font-semibold text-saffron backdrop-blur-md">
-                  <Flame className="size-3.5 text-crimson" />
-                  <span>Prêt en ~15 min au comptoir</span>
-                </div>
+          {/* Minimal unobtrusive play/pause control tucked in corner */}
+          <button
+            type="button"
+            onClick={toggleVideoPlayback}
+            aria-label={isPlaying ? "Mettre la vidéo en pause" : "Lire la vidéo"}
+            className="pressable absolute right-4 bottom-4 z-10 grid size-10 place-items-center rounded-full border border-white/25 bg-[#140807]/75 text-foreground backdrop-blur-md hover:bg-[#140807]"
+          >
+            {isPlaying ? <Pause className="size-4" /> : <Play className="size-4" />}
+          </button>
+        </motion.div>
 
-                <button
-                  type="button"
-                  onClick={toggleVideoPlayback}
-                  aria-label={
-                    isPlaying ? "Mettre la vidéo en pause" : "Lire la vidéo"
-                  }
-                  className="pressable grid size-9 place-items-center rounded-full border border-white/20 bg-[#140807]/75 text-foreground backdrop-blur-md hover:bg-[#140807]"
-                >
-                  {isPlaying ? (
-                    <Pause className="size-4" />
-                  ) : (
-                    <Play className="size-4" />
-                  )}
-                </button>
-              </div>
+        {/* Left Editorial Column (44% desktop) / Immediate Hook below Video (Mobile) */}
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-14">
+          <div className="flex max-w-xl flex-col items-start gap-4 lg:w-[44%]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-saffron/40 bg-[#1F0C0A]/90 px-3 py-1 text-xs font-semibold text-saffron">
+              <Flame className="size-3.5 text-crimson" />
+              <span>Prêt en ~15 min au comptoir</span>
+            </div>
 
-              {/* Bold condensed display headline anchored low */}
-              <div className="absolute inset-x-3.5 bottom-2.5 sm:inset-x-6 sm:bottom-5">
-                <h1 className="font-display text-[32px] font-extrabold uppercase leading-[0.95] tracking-tight text-foreground sm:text-6xl">
-                  Chaud de la broche.
-                </h1>
-                <p className="mt-0.5 text-xs font-medium text-[#FCE5B8] sm:mt-1 sm:text-base">
-                  Payez par Mobile Money, retirez sans attente au comptoir.
-                </p>
-              </div>
+            <h1 className="font-display text-5xl font-extrabold uppercase leading-[0.94] tracking-tight text-foreground sm:text-6xl lg:text-7xl">
+              Chaud de la broche.
+            </h1>
+
+            <p className="text-sm leading-relaxed text-[#FCE5B8] sm:text-base lg:text-lg">
+              Commandez votre shawarma en ligne sans créer de compte. Le grill démarre dès la validation Mobile Money.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Button
+                type="button"
+                onClick={scrollToMenu}
+                className="pressable h-12 rounded-xl bg-saffron px-6 font-display text-lg font-extrabold uppercase text-[#140807] hover:bg-[#FFD433]"
+              >
+                Choisir mon shawarma
+                <ArrowDown data-icon="inline-end" className="size-4" />
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <Lock className="size-3.5 text-saffron" />
+                Orange Money • Moov • Sank • Coris • Telecel
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-foreground">
+                <CheckCircle2 className="size-3.5 text-emerald-400" />
+                Zéro file au comptoir
+              </span>
             </div>
           </div>
+        </div>
+      </section>
 
-          {/* Crisp curved thermal-cut separator between cinema stage and order deck */}
-          <div className="w-full overflow-hidden" aria-hidden="true">
-            <svg
-              viewBox="0 0 400 14"
-              preserveAspectRatio="none"
-              className="h-2.5 w-full sm:h-3"
-              fill="none"
-            >
-              <path
-                d="M0 11 Q200 1 400 11"
-                stroke="url(#chimThermalArc)"
-                strokeWidth="1.5"
-              />
-              <defs>
-                <linearGradient id="chimThermalArc" x1="0" y1="0" x2="400" y2="0" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="rgba(217, 30, 24, 0)" />
-                  <stop offset="30%" stopColor="#D91E18" />
-                  <stop offset="50%" stopColor="#FFC700" />
-                  <stop offset="70%" stopColor="#D91E18" />
-                  <stop offset="100%" stopColor="rgba(217, 30, 24, 0)" />
-                </linearGradient>
-              </defs>
-            </svg>
-          </div>
+      {/* Curved thermal-cut glow horizon between cinema hero and menu section */}
+      <div className="relative z-10 w-full overflow-hidden -mt-1.5" aria-hidden="true">
+        <svg
+          viewBox="0 0 1200 16"
+          preserveAspectRatio="none"
+          className="h-3.5 w-full"
+          fill="none"
+        >
+          <path
+            d="M0 14 Q600 0 1200 14"
+            stroke="url(#chimThermalHorizon)"
+            strokeWidth="1.5"
+          />
+          <defs>
+            <linearGradient id="chimThermalHorizon" x1="0" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="rgba(217, 30, 24, 0)" />
+              <stop offset="25%" stopColor="#D91E18" />
+              <stop offset="50%" stopColor="#FFC700" />
+              <stop offset="75%" stopColor="#D91E18" />
+              <stop offset="100%" stopColor="rgba(217, 30, 24, 0)" />
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
 
-          <div className="hidden lg:flex items-center justify-between gap-4 rounded-xl border border-border bg-card/80 px-4 py-3 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-2 whitespace-nowrap">
-              <Lock className="size-3.5 shrink-0 text-saffron" />
-              Orange Money • Moov • Sank • Coris • Telecel
-            </span>
-            <span className="inline-flex items-center gap-2 whitespace-nowrap font-medium text-foreground">
-              <CheckCircle2 className="size-3.5 shrink-0 text-emerald-400" />
-              Alerte cuisine immédiate après paiement
-            </span>
-          </div>
-        </section>
+      {/* Section 2: Naturally Scrollable 3-Format Menu Showcase */}
+      <main
+        id="menu"
+        className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 scroll-mt-18 flex-col gap-6 px-4 py-8 sm:scroll-mt-20 sm:px-6 sm:py-12 lg:py-16"
+      >
+        {!restaurant.is_open && (
+          <Alert variant="destructive" className="border-destructive/50 bg-destructive/15">
+            <Flame />
+            <AlertTitle>Le grill est fermé pour le moment</AlertTitle>
+            <AlertDescription>
+              Les commandes en ligne reprendront dès la réouverture du comptoir.
+            </AlertDescription>
+          </Alert>
+        )}
 
-        {/* Right: 3-Size Interactive Shawarma Deck */}
-        <section className="lg:col-span-5 flex flex-col gap-2 sm:gap-3.5">
-          <div className="flex items-baseline justify-between">
-            <h2 className="font-display text-xl font-extrabold uppercase text-foreground sm:text-3xl">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-display text-3xl font-extrabold uppercase text-foreground sm:text-4xl">
               Choisissez votre format
             </h2>
-            <span className="text-xs font-semibold text-saffron tabular-nums">
-              3 tailles • Prix nets
-            </span>
+            <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
+              3 tailles grillées à la minute — sélectionnez vos quantités ci-dessous.
+            </p>
           </div>
+          <Badge variant="outline" className="border-saffron/40 bg-saffron/10 px-3 py-1 text-xs font-semibold text-saffron tabular-nums">
+            3 tailles • Prix nets
+          </Badge>
+        </div>
 
-          <div className="flex flex-col gap-2 sm:gap-3">
-            {menuItems.map((item) => {
-              const qty = quantities[item.id] ?? 0;
-              const isSelected = qty > 0;
-              const disabled = !restaurant.is_open || !item.is_available;
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
+          {menuItems.map((item) => {
+            const qty = quantities[item.id] ?? 0;
+            const isSelected = qty > 0;
+            const disabled = !restaurant.is_open || !item.is_available;
 
-              return (
-                <div
-                  key={item.id}
-                  className={cn(
-                    "relative flex items-center gap-2.5 sm:gap-3 rounded-2xl border p-2 sm:p-3 transition-colors duration-200",
-                    isSelected
-                      ? "border-saffron bg-gradient-to-r from-[#2D100D] to-[#1F0C0A]"
-                      : "border-border bg-card",
-                    disabled && "opacity-55"
-                  )}
-                >
-                  <div className="relative size-16 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black sm:size-22">
-                    <img
-                      src={item.image_url}
-                      alt={item.name}
-                      width={160}
-                      height={160}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
+            return (
+              <div
+                key={item.id}
+                className={cn(
+                  "relative flex items-center gap-3.5 rounded-2xl border p-3 transition-colors duration-200 lg:flex-col lg:items-stretch lg:gap-4 lg:p-4",
+                  isSelected
+                    ? "border-saffron bg-gradient-to-b from-[#2D100D] to-[#1F0C0A]"
+                    : "border-border bg-card",
+                  disabled && "opacity-55"
+                )}
+              >
+                <div className="relative size-22 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black lg:aspect-[16/10] lg:size-auto lg:w-full">
+                  <img
+                    src={item.image_url}
+                    alt={item.name}
+                    width={480}
+                    height={300}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
 
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:gap-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-display text-base font-extrabold uppercase text-foreground leading-none sm:text-lg">
+                <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 lg:gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-display text-xl font-extrabold uppercase text-foreground leading-none">
                         {item.name}
                       </span>
                       {item.badge && item.is_available && (
-                        <Badge className="bg-crimson text-crimson-foreground px-2 py-0 text-[10px] font-bold">
+                        <Badge className="bg-crimson text-crimson-foreground px-2 py-0.5 text-[10px] font-bold">
                           {item.badge}
                         </Badge>
                       )}
                       {!item.is_available && (
-                        <Badge variant="destructive" className="px-2 py-0 text-[10px]">
+                        <Badge variant="destructive" className="px-2 py-0.5 text-[10px]">
                           Rupture
                         </Badge>
                       )}
                     </div>
 
-                    <p className="line-clamp-2 text-xs leading-snug text-muted-foreground">
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
                       {item.description}
                     </p>
+                  </div>
 
-                    <div className="mt-0.5 sm:mt-1 flex items-center justify-between gap-2">
-                      <span className="font-display text-lg font-extrabold text-saffron tabular-nums sm:text-xl">
-                        {formatFcfa(item.price_fcfa)}
-                      </span>
+                  <div className="flex items-center justify-between gap-3 pt-1 lg:border-t lg:border-border/60 lg:pt-3">
+                    <span className="font-display text-2xl font-extrabold text-saffron tabular-nums">
+                      {formatFcfa(item.price_fcfa)}
+                    </span>
 
-                      <div className="w-[108px] sm:w-[116px] shrink-0">
-                        <NumberField
-                          value={qty}
-                          min={0}
-                          max={20}
-                          disabled={disabled}
-                          onValueChange={(val) => setItemQty(item, val ?? 0)}
-                          aria-label={`Quantité pour ${item.name}`}
-                        >
-                          <NumberFieldGroup className="h-8 sm:h-10 rounded-xl border-crimson/55 bg-[#140807] overflow-hidden">
-                            <NumberFieldDecrement className="w-8 sm:w-9 bg-crimson/25 text-foreground hover:bg-crimson hover:text-white" />
-                            <NumberFieldInput className="h-8 sm:h-10 px-1 font-display text-base font-extrabold text-foreground" />
-                            <NumberFieldIncrement className="w-8 sm:w-9 bg-crimson text-white hover:bg-crimson/85" />
-                          </NumberFieldGroup>
-                        </NumberField>
-                      </div>
+                    <div className="w-[116px] shrink-0">
+                      <NumberField
+                        value={qty}
+                        min={0}
+                        max={20}
+                        disabled={disabled}
+                        onValueChange={(val) => setItemQty(item, val ?? 0)}
+                        aria-label={`Quantité pour ${item.name}`}
+                      >
+                        <NumberFieldGroup className="h-9 sm:h-10 rounded-xl border-crimson/55 bg-[#140807] overflow-hidden">
+                          <NumberFieldDecrement className="w-9 bg-crimson/25 text-foreground hover:bg-crimson hover:text-white" />
+                          <NumberFieldInput className="h-9 sm:h-10 px-1 font-display text-base font-extrabold text-foreground" />
+                          <NumberFieldIncrement className="w-9 bg-crimson text-white hover:bg-crimson/85" />
+                        </NumberFieldGroup>
+                      </NumberField>
                     </div>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-
-          {/* Desktop Primary Order CTA — Crisp Flat Saffron */}
-          <div className="hidden lg:flex flex-col gap-2 pt-1">
-            <Button
-              type="button"
-              onClick={handleOpenCheckout}
-              disabled={!restaurant.is_open}
-              className="pressable h-14 w-full rounded-2xl bg-saffron px-5 text-[#140807] shadow-[0_12px_28px_-8px_rgba(255,199,0,0.45)] hover:bg-[#FFD433] disabled:opacity-45"
-            >
-              <span className="flex w-full items-center justify-between gap-3 font-display text-xl font-extrabold uppercase tracking-tight">
-                <span className="inline-flex items-center gap-2">
-                  <ShoppingBag className="size-5" />
-                  {ctaLabel}
-                </span>
-                <span className="tabular-nums">
-                  <RollingNumber
-                    value={totalFcfa}
-                    format={(n) => `${Math.round(n).toLocaleString("fr-FR")} FCFA`}
-                  />
-                </span>
-              </span>
-            </Button>
-
-            {demoMode && (
-              <p className="text-center text-xs text-muted-foreground">
-                Mode aperçu actif — paiement testable en un clic en attendant vos clés YengaPay.
-              </p>
-            )}
-          </div>
-        </section>
-      </main>
-
-      {/* Quiet Footer with safe bottom clearance above mobile sticky bar */}
-      <footer className="relative z-10 border-t border-border/60 bg-background/80 px-4 py-4 pb-24 text-center text-xs text-muted-foreground lg:pb-5">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
-          <span>{restaurant.name} — Commande directe sans compte</span>
-          <Link
-            href={`/${restaurant.slug}/caisse`}
-            className="inline-flex items-center gap-1.5 font-medium text-saffron hover:underline"
-          >
-            Accès Caisse &amp; Gérant
-            <ArrowRight className="size-3.5" />
-          </Link>
+              </div>
+            );
+          })}
         </div>
-      </footer>
 
-      {/* Mobile Sticky Bottom Bar (Thumb Zone + Safe Area) */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-saffron/30 bg-[#140807]/95 px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-xl lg:hidden">
-        <div className="mx-auto max-w-md">
+        {/* Desktop Checkout Action Bar */}
+        <div className="hidden lg:flex items-center justify-between gap-6 rounded-2xl border border-saffron/30 bg-card px-6 py-5">
+          <div className="flex flex-col gap-0.5">
+            <span className="font-display text-xl font-extrabold uppercase text-foreground">
+              {totalCount > 0
+                ? `${totalCount} shawarma${totalCount > 1 ? "s" : ""} prêt${totalCount > 1 ? "s" : ""} à lancer`
+                : "Sélectionnez votre commande"}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {demoMode
+                ? "Mode aperçu actif — paiement testable en un clic en attendant vos clés YengaPay."
+                : "Paiement instantané par Orange Money, Moov Money, Sank, Coris ou Telecel."}
+            </span>
+          </div>
+
           <Button
             type="button"
             onClick={handleOpenCheckout}
             disabled={!restaurant.is_open}
-            className="pressable h-13 w-full rounded-2xl bg-saffron px-5 text-[#140807] shadow-[0_12px_28px_-8px_rgba(255,199,0,0.45)] hover:bg-[#FFD433] disabled:opacity-45"
+            className="pressable h-13 min-w-[300px] rounded-xl bg-saffron px-6 text-[#140807] hover:bg-[#FFD433] disabled:opacity-45"
           >
-            <span className="flex w-full items-center justify-between gap-3 font-display text-lg font-extrabold uppercase tracking-tight">
+            <span className="flex w-full items-center justify-between gap-4 font-display text-xl font-extrabold uppercase tracking-tight">
               <span className="inline-flex items-center gap-2">
                 <ShoppingBag className="size-5" />
                 {ctaLabel}
@@ -589,7 +644,52 @@ export function ChimOrderExperience({
             </span>
           </Button>
         </div>
-      </div>
+      </main>
+
+      {/* Quiet Customer Footer (zero internal caisse/admin link) */}
+      <footer
+        className={cn(
+          "relative z-10 border-t border-border/60 bg-background/80 px-4 py-6 text-center text-xs text-muted-foreground lg:pb-6",
+          totalCount > 0 ? "pb-24" : "pb-8"
+        )}
+      >
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+          <span>{restaurant.name} — Commande directe sans compte</span>
+          <span>Paiement sécurisé Mobile Money • Retrait comptoir ~15 min</span>
+        </div>
+      </footer>
+
+      {/* Mobile Sticky Bottom Bar — appears smoothly in thumb zone once an item is selected */}
+      {totalCount > 0 && (
+        <motion.div
+          initial={shouldReduceMotion ? false : { y: 24, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-saffron/30 bg-[#140807]/95 px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-xl lg:hidden"
+        >
+          <div className="mx-auto max-w-md">
+            <Button
+              type="button"
+              onClick={handleOpenCheckout}
+              disabled={!restaurant.is_open}
+              className="pressable h-13 w-full rounded-2xl bg-saffron px-5 text-[#140807] hover:bg-[#FFD433] disabled:opacity-45"
+            >
+              <span className="flex w-full items-center justify-between gap-3 font-display text-lg font-extrabold uppercase tracking-tight">
+                <span className="inline-flex items-center gap-2">
+                  <ShoppingBag className="size-5" />
+                  {ctaLabel}
+                </span>
+                <span className="tabular-nums">
+                  <RollingNumber
+                    value={totalFcfa}
+                    format={(n) => `${Math.round(n).toLocaleString("fr-FR")} FCFA`}
+                  />
+                </span>
+              </span>
+            </Button>
+          </div>
+        </motion.div>
+      )}
 
       {/* Checkout Bottom Drawer (Base UI Drawer with Swipe Handle) */}
       <Drawer open={drawerOpen} onOpenChange={setDrawerOpen} showSwipeHandle>

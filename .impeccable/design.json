@@ -85,11 +85,11 @@
         "src/components/chim-order-experience.tsx"
       ],
       "signatureElements": [
-        "ChimMark SVG flame badge",
-        "Veo cinema hero video (aspect-[16/10] sm:aspect-video)",
-        "chimThermalArc curved SVG divider",
-        "3-size NumberField interactive deck (1000 / 1500 / 2000 FCFA)",
-        "Flat saffron pinned checkout CTA + Vaul Drawer"
+        "ChimMark SVG flame badge + @cult/halo-badge live Ouvert indicator",
+        "Matching circular icon-only MapPin & Phone header triggers",
+        "Right-edge full-height Veo cinema hero video (desktop lg:w-[58%]) + scroll-linked GPU exit",
+        "Unblocked scrollable 3-column #menu showcase (1000 / 1500 / 2000 FCFA)",
+        "Slide-up mobile thumb CTA + Vaul Checkout Drawer"
       ]
     },
     {

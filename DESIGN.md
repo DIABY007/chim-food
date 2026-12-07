@@ -46,8 +46,9 @@ Configured in [`src/app/layout.tsx`](src/app/layout.tsx) and [`src/app/globals.c
 ## 4. Layout, Geometry & Signatures
 - **Radius System:** `--radius: 0.875rem`; menu tiles, ticket cards, and stage frame use `rounded-2xl` (`1.4rem` scale) with crisp 1px `--border` separation.
 - **Cinema Stage (`/`):**
-  - Mobile (`<sm`): `aspect-[16/10]` hero stage ensures assembling video, thermal curved separator (`chimThermalArc`), all 3 format cards, and footer clear above the pinned saffron `CHOISIR UN FORMAT` bar at `390×844`.
-  - Desktop (`lg+`): Asymmetric 12-column viewport split (`lg:col-span-7` cinema stage + payment trust strip beside `lg:col-span-5` interactive deck).
+  - Hero Section: Full-viewport split hero where the right side (`lg:w-[58%]`) showcases the edge-to-edge Veo assembling-shawarma video (playing automatically via `IntersectionObserver`, gliding/scaling away upward on scroll via `useScroll`/`useTransform`), paired on mobile with a full-bleed top cinema stage (`h-[46dvh]`).
+  - Header Controls: Animated emerald `@cult/halo-badge` (`Ouvert • En service`) alongside identical circular icon-only `MapPin` and `Phone` buttons.
+  - Scrollable Menu Section (`#menu`): Separated by the `chimThermalArc` horizon glow; renders a 3-column desktop (`lg:grid-cols-3`) / clean stacked mobile deck (`Normal`, `Moyen`, `Spécial`) with unrestricted native vertical scroll (`scroll-mt-18`), slide-up mobile CTA (`totalCount > 0`), and quiet customer footer (no internal `/caisse` link exposed).
 - **Thermal Arc Divider:** SVG quadratic path (`M0 11 Q200 1 400 11`) fading from transparent red through `#D91E18` and `#FFC700` center heat.
 - **Flat Rule-Divided Console (`/caisse`):** Kiosk toggle, 3 rupture toggles, KPI ledger (`Commandes payées`, `Total encaissé brut`, `Net vendeur`), and kitchen notes use `Separator` divider strips inside clean top-level cards instead of nested card boxes.
 
@@ -57,7 +58,8 @@ Configured in [`src/app/layout.tsx`](src/app/layout.tsx) and [`src/app/globals.c
 - **Micro-Feedback:** `.pressable` (`scale(0.97)` active state), smooth `RollingNumber` quantity counters, Sonner toast notifications offset cleanly below fixed headers (`offset={68}`, `mobileOffset={64}`).
 
 ## 6. Mobile-Native & Accessibility Guards
-- `100dvh` (`min-h-dvh`) full-viewport scaffolding with `overscroll-behavior: none`.
+- Native momentum vertical scrolling preserved across desktop and mobile (no `overscroll-behavior: none` lock).
+- `100dvh` (`min-h-dvh`) full-viewport scaffolding, `scroll-mt-18` anchor clearance under sticky header.
 - `font-size: 16px` forced on `<input>`, `<textarea>`, and `<select>` to prevent iOS Safari focus zoom.
 - `touch-action: manipulation` and `-webkit-tap-highlight-color: transparent` on buttons and interactive triggers.
 - Demo states and unconfigured stand contacts/maps (`Plan (Démo)`, `Itinéraire Chim Food (Démo)`) remain transparently gated with explanatory Sonner toasts rather than dead links.
