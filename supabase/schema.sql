@@ -127,12 +127,30 @@ as $$
   returning o.*;
 $$;
 
--- Lock down direct public/anon access; all app access uses Next.js Server Routes with service_role key
+-- Lock down direct public/anon access; grant full access to service_role
 alter table public.restaurants enable row level security;
 alter table public.menu_items enable row level security;
 alter table public.orders enable row level security;
 alter table public.payouts enable row level security;
 alter table public.otp_sessions enable row level security;
+
+revoke all on table public.restaurants, public.menu_items, public.orders, public.payouts, public.otp_sessions from anon, authenticated;
+grant usage on schema public to postgres, service_role;
+grant all on table public.restaurants, public.menu_items, public.orders, public.payouts, public.otp_sessions to postgres, service_role;
+grant usage, select on sequence public.chim_order_seq to postgres, service_role;
+grant execute on function public.next_chim_order_number() to postgres, service_role;
+grant execute on function public.claim_due_orders(integer) to postgres, service_role;
+
+drop policy if exists "Service role only" on public.restaurants;
+create policy "Service role only" on public.restaurants for all to service_role using (true) with check (true);
+drop policy if exists "Service role only" on public.menu_items;
+create policy "Service role only" on public.menu_items for all to service_role using (true) with check (true);
+drop policy if exists "Service role only" on public.orders;
+create policy "Service role only" on public.orders for all to service_role using (true) with check (true);
+drop policy if exists "Service role only" on public.payouts;
+create policy "Service role only" on public.payouts for all to service_role using (true) with check (true);
+drop policy if exists "Service role only" on public.otp_sessions;
+create policy "Service role only" on public.otp_sessions for all to service_role using (true) with check (true);
 
 -- Seed initial restaurant: Chim Food (update phone/whatsapp/maps_url with real stand details)
 insert into public.restaurants (

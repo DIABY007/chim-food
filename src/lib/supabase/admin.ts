@@ -32,8 +32,10 @@ export function isMissingTableError(error: unknown): boolean {
     code === "PGRST202" ||
     code === "42P01" ||
     code === "42883" ||
+    code === "42501" ||
     msg.includes("could not find the table") ||
     msg.includes("could not find the function") ||
-    msg.includes("does not exist")
+    msg.includes("does not exist") ||
+    msg.includes("permission denied")
   );
 }
