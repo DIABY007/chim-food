@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   MapPin,
   Phone,
@@ -47,7 +47,6 @@ import {
 } from "@/components/ui/input-group";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Spotlight } from "@/components/ui/spotlight";
 import { RollingNumber } from "@/components/ui/rolling-number";
 import {
   NumberField,
@@ -80,21 +79,11 @@ export function ChimOrderExperience({
   demoMode,
 }: Props) {
   const shouldReduceMotion = useReducedMotion() ?? false;
-  const heroSectionRef = React.useRef<HTMLElement | null>(null);
+  const videoContainerRef = React.useRef<HTMLDivElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const userPausedRef = React.useRef(false);
   const [isPlaying, setIsPlaying] = React.useState(true);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
-
-  const { scrollYProgress } = useScroll({
-    target: heroSectionRef,
-    offset: ["start start", "end start"],
-  });
-
-  // NeoCodex-style GPU scroll departure as user scrolls into the menu deck
-  const stageY = useTransform(scrollYProgress, [0, 1], ["0%", "-12%"]);
-  const stageScale = useTransform(scrollYProgress, [0, 1], [1, 0.94]);
-  const stageOpacity = useTransform(scrollYProgress, [0, 0.9], [1, 0.2]);
 
   const [quantities, setQuantities] = React.useState<Record<string, number>>(() => {
     const initial: Record<string, number> = {};
@@ -126,38 +115,52 @@ export function ChimOrderExperience({
     });
   }, []);
 
-  // Autoplay immediately on load and pause/resume cleanly via IntersectionObserver (NeoCodex pattern)
+  // Continuous rock-solid muted autoplay loop without stopping or disappearing
   React.useEffect(() => {
-    const section = heroSectionRef.current;
     const video = videoRef.current;
-    if (!section || !video) return;
+    const container = videoContainerRef.current;
+    if (!video || !container) return;
 
-    if (shouldReduceMotion) {
-      video.pause();
-      queueMicrotask(() => setIsPlaying(false));
-      return;
+    const ensurePlay = () => {
+      if (userPausedRef.current) return;
+      video.muted = true;
+      video.loop = true;
+      void video.play().catch(() => undefined);
+    };
+
+    ensurePlay();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        ensurePlay();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    if (typeof IntersectionObserver === "undefined") {
+      return () => document.removeEventListener("visibilitychange", onVisibilityChange);
     }
 
-    void video.play().catch(() => undefined);
-
-    if (typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (userPausedRef.current) return;
         if (entry.isIntersecting) {
-          void video.play().catch(() => undefined);
+          ensurePlay();
           setIsPlaying(true);
         } else {
           video.pause();
           setIsPlaying(false);
         }
       },
-      { threshold: 0.08 }
+      { threshold: 0.01 }
     );
 
-    observer.observe(section);
-    return () => observer.disconnect();
-  }, [shouldReduceMotion]);
+    observer.observe(container);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      observer.disconnect();
+    };
+  }, []);
 
   const toggleVideoPlayback = () => {
     const el = videoRef.current;
@@ -384,41 +387,42 @@ export function ChimOrderExperience({
         </div>
       </header>
 
-      {/* Section 1: Hero Stage — Full Right-Side Video on Desktop, Eye-Catching Top Cinema on Mobile */}
-      <section
-        ref={heroSectionRef}
-        className="relative w-full overflow-x-clip border-b border-border/60 lg:min-h-[calc(100dvh-61px)] flex flex-col justify-center"
-      >
-        <Spotlight
-          className="-top-28 left-0 md:-top-20 md:left-16 opacity-65"
-          fill="#D91E18"
+      {/* Section 1: Hero Stage — Full Right-Side Looping Video on Desktop, Top Cinema on Mobile */}
+      <section className="relative w-full overflow-x-clip border-b border-border/60 lg:min-h-[calc(100dvh-61px)] flex flex-col justify-center">
+        {/* Lightweight CSS ambient crimson spotlight behind left editorial copy */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -left-24 z-0 h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,rgba(217,30,24,0.22)_0%,transparent_70%)]"
         />
 
         {/* Video Backdrop Column: Full Top Banner on Mobile, Full Right Side (58vw) Edge-to-Edge on Desktop */}
-        <motion.div
-          style={
-            shouldReduceMotion
-              ? undefined
-              : {
-                  y: stageY,
-                  scale: stageScale,
-                  opacity: stageOpacity,
-                  willChange: "transform, opacity",
-                }
-          }
+        <div
+          ref={videoContainerRef}
           className="relative w-full h-[46dvh] min-h-[290px] max-h-[440px] lg:max-h-none lg:h-full lg:absolute lg:inset-y-0 lg:right-0 lg:w-[58%] overflow-hidden bg-black"
         >
           <video
             ref={videoRef}
-            src="/videos/shawarma-hero.mp4"
             poster="/images/shawarma-hero-poster.jpg"
             autoPlay
             muted
             loop
             playsInline
             preload="auto"
+            onCanPlay={(e) => {
+              if (!userPausedRef.current && e.currentTarget.paused) {
+                void e.currentTarget.play().catch(() => undefined);
+              }
+            }}
+            onEnded={(e) => {
+              if (!userPausedRef.current) {
+                e.currentTarget.currentTime = 0;
+                void e.currentTarget.play().catch(() => undefined);
+              }
+            }}
             className="h-full w-full object-cover object-center"
-          />
+          >
+            <source src="/videos/shawarma-hero.mp4" type="video/mp4" />
+          </video>
 
           {/* Seamless dark embers atmospheric edge blends (desktop left bleed + bottom mobile vignette) */}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#140807] via-[#140807]/20 to-transparent lg:hidden" />
@@ -434,7 +438,7 @@ export function ChimOrderExperience({
           >
             {isPlaying ? <Pause className="size-4" /> : <Play className="size-4" />}
           </button>
-        </motion.div>
+        </div>
 
         {/* Left Editorial Column (44% desktop) / Immediate Hook below Video (Mobile) */}
         <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-14">

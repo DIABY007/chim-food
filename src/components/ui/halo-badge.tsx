@@ -5,7 +5,7 @@
  * a “live” status dot (opacity-only pulse), and the same frosted fill + animated
  * gradient rim + layered shadow language as `HaloButton` / `HaloCard`.
  */
-import { useMemo, useState, type ComponentProps, type ReactNode } from "react"
+import { useMemo, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react"
 import type { VariantProps } from "class-variance-authority"
 import { motion, useReducedMotion } from "motion/react"
 
@@ -378,7 +378,6 @@ function HaloBadgeChrome({
             interactive && "touch-manipulation",
             interactive &&
               pressScale &&
-              !reduceMotion &&
               "active:scale-[0.96] motion-reduce:active:scale-100",
             /* Shell border + shadows aligned with `HaloSwitch` outer shell */
             "border",
@@ -395,12 +394,10 @@ function HaloBadgeChrome({
         >
           {live ? (
             <span className="relative flex size-2 shrink-0 items-center justify-center">
-              {!reduceMotion && (
-                <span
-                  aria-hidden
-                  className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75"
-                />
-              )}
+              <span
+                aria-hidden
+                className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:hidden"
+              />
               <motion.span
                 animate={
                   reduceMotion ? { opacity: 1 } : { opacity: [0.65, 1, 0.65] }
@@ -432,7 +429,13 @@ export function HaloBadge({
   onMouseLeave,
   ...props
 }: HaloBadgeProps) {
-  const reduceMotion = useReducedMotion() ?? false
+  const prefersReducedMotion = useReducedMotion() ?? false
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  )
+  const reduceMotion = mounted && prefersReducedMotion
   const enableLayout = layout && !reduceMotion
   const [isHovered, setIsHovered] = useState(false)
 

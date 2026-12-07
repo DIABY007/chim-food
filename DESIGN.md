@@ -46,7 +46,7 @@ Configured in [`src/app/layout.tsx`](src/app/layout.tsx) and [`src/app/globals.c
 ## 4. Layout, Geometry & Signatures
 - **Radius System:** `--radius: 0.875rem`; menu tiles, ticket cards, and stage frame use `rounded-2xl` (`1.4rem` scale) with crisp 1px `--border` separation.
 - **Cinema Stage (`/`):**
-  - Hero Section: Full-viewport split hero where the right side (`lg:w-[58%]`) showcases the edge-to-edge Veo assembling-shawarma video (playing automatically via `IntersectionObserver`, gliding/scaling away upward on scroll via `useScroll`/`useTransform`), paired on mobile with a full-bleed top cinema stage (`h-[46dvh]`).
+  - Hero Section: Full-viewport split hero where the right side (`lg:w-[58%]`) showcases the edge-to-edge Veo assembling-shawarma video in an uninterrupted hardware loop (`Main@3.1`, `faststart`, `bf=0`, zero opacity fade-out), paired on mobile with a full-bleed top cinema stage (`h-[46dvh]`).
   - Header Controls: Animated emerald `@cult/halo-badge` (`Ouvert • En service`) alongside identical circular icon-only `MapPin` and `Phone` buttons.
   - Scrollable Menu Section (`#menu`): Separated by the `chimThermalArc` horizon glow; renders a 3-column desktop (`lg:grid-cols-3`) / clean stacked mobile deck (`Normal`, `Moyen`, `Spécial`) with unrestricted native vertical scroll (`scroll-mt-18`), slide-up mobile CTA (`totalCount > 0`), and quiet customer footer (no internal `/caisse` link exposed).
 - **Thermal Arc Divider:** SVG quadratic path (`M0 11 Q200 1 400 11`) fading from transparent red through `#D91E18` and `#FFC700` center heat.
